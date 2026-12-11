@@ -57,6 +57,7 @@
           <button id="analysis-toggle" class="reset" aria-pressed="false">
             Analysis mode
           </button>
+          <button id="setup-open" class="reset">Set up board</button>
           <p class="hint">
             Choose a column. Connect four horizontally, vertically, or
             diagonally.
@@ -70,6 +71,20 @@
           <div id="columns" class="columns" aria-label="Choose column"></div>
           <div id="board" class="board" aria-label="Game board"></div>
           <p id="error" role="alert"></p>
+          <section id="setup" class="analysis-panel" aria-label="Board setup" hidden>
+            <p>Drop alternating Red and Yellow discs to set the starting position.</p>
+            <form id="setup-import" class="analysis-controls">
+              <label for="setup-sequence">Column sequence (1–7)</label>
+              <input id="setup-sequence" autocomplete="off" spellcheck="false">
+              <button class="reset">Load moves</button>
+            </form>
+            <div class="analysis-controls">
+              <button id="setup-undo" class="reset">Undo</button>
+              <button id="setup-play" class="reset">Play from here</button>
+              <button id="setup-analyze" class="reset">Analyze position</button>
+              <button id="setup-cancel" class="reset">Cancel</button>
+            </div>
+          </section>
           <section id="analysis" class="analysis-panel" aria-label="Position analysis" hidden>
             <div class="analysis-controls">
               <button id="analysis-back" class="reset">Previous move</button>

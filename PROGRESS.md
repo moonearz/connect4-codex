@@ -113,3 +113,7 @@
   and playable principal variations. The analysis board preserves the active game.
 - Finished games can now be reviewed with a move-by-move evaluation graph.
   Selecting a point replays that position and can seed a new analysis variation.
+- Added a legal board editor with sequence import and undo. Play and analysis can
+  start from the setup position, and finished-game reviews exclude setup moves.
+- Live analysis can opt into the exact solver with a bounded request budget.
+  Finished-game reviews retain one consistent heuristic scale.

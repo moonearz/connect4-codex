@@ -2,9 +2,12 @@
 
 from functools import lru_cache
 from math import inf
+from threading import Lock
+from time import monotonic
 
 from connect4.agents import evaluate, ordered
-from connect4.engine import Game
+from connect4.engine import COLS, ROWS, Game
+from connect4.solver import ExactSolver, SolverError, SolverTimeout
 
 DEPTH = 5
 WIN = 100_000
@@ -60,3 +63,59 @@ def evaluate_position(game: Game):
     """Evaluate the best continuation without ranking every root move."""
     score, _ = _search(game, DEPTH, -inf, inf)
     return _evaluation(game, score)
+
+
+_EXACT_SLOT = Lock()
+EXACT_BUDGET = 1.0
+
+
+def analyze_exact(binary, moves, game, limit):
+    """Rank moves exactly and extend proven lines within one request budget."""
+    if game.terminal or not _EXACT_SLOT.acquire(blocking=False):
+        return None
+    deadline = monotonic() + EXACT_BUDGET
+    try:
+        solver = ExactSolver(binary)
+
+        def solve(sequence):
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise SolverTimeout("Exact analysis budget exhausted.")
+            solver.timeout = remaining
+            return solver.analyze(sequence)
+
+        scores = solve(moves).scores
+        ranked = sorted(ordered(game), key=scores.__getitem__, reverse=True)
+        lines = []
+        for column in ranked[:limit]:
+            score = scores[column]
+            winner = None if score == 0 else game.turn if score > 0 else 1 - game.turn
+            # Pons's score magnitude is 22 minus the winner's final disc count.
+            win_in = (
+                None
+                if winner is None
+                else ROWS * COLS + 2 - 2 * abs(score) - (1 - winner) - len(moves)
+            )
+            line = [column]
+            position = game.play(column)
+            while len(line) < DEPTH and not position.terminal:
+                try:
+                    reply = solve([*moves, *line]).choose()
+                except SolverError:
+                    break
+                line.append(reply)
+                position = position.play(reply)
+            lines.append(
+                {
+                    "column": column,
+                    "line": line,
+                    "score": 0 if winner is None else None,
+                    "winner": winner,
+                    "win_in": win_in,
+                }
+            )
+        return lines
+    except (FileNotFoundError, SolverError):
+        return None
+    finally:
+        _EXACT_SLOT.release()

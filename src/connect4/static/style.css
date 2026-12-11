@@ -290,3 +290,17 @@ select:focus-visible {
   width: 100%;
   accent-color: #355c4d;
 }
+#setup p {
+  margin-top: 0;
+}
+#setup-import {
+  margin-bottom: 12px;
+}
+#setup-sequence {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid #d2d9d1;
+  border-radius: 6px;
+  font: inherit;
+}

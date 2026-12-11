@@ -7,7 +7,7 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from connect4.agents import make_agent
-from connect4.analysis import DEPTH, analyze_position, evaluate_position
+from connect4.analysis import DEPTH, analyze_exact, analyze_position, evaluate_position
 from connect4.engine import COLS, ROWS, Game
 
 
@@ -23,6 +23,7 @@ def replay(moves):
 def create_app():
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 4096
+    app.config["EXACT_SOLVER_BINARY"] = os.environ.get("CONNECT4_EXACT_SOLVER")
     if os.environ.get("CONNECT4_BEHIND_PROXY") == "1":
         app.wsgi_app = ProxyFix(
             app.wsgi_app, x_for=0, x_proto=1, x_host=0, x_port=0, x_prefix=1
@@ -44,11 +45,17 @@ def create_app():
         limit = data.get("limit", 3)
         if type(limit) is not int or not 1 <= limit <= COLS:
             return jsonify(error="Request between 1 and 7 lines."), 400
+        moves = data.get("moves", [])
         try:
-            game = replay(data.get("moves", []))[-1]
+            game = replay(moves)[-1]
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
-        return jsonify(depth=DEPTH, lines=analyze_position(game)[:limit])
+        binary = app.config["EXACT_SOLVER_BINARY"]
+        if binary:
+            lines = analyze_exact(binary, moves, game, limit)
+            if lines is not None:
+                return jsonify(exact=True, depth=None, lines=lines)
+        return jsonify(exact=False, depth=DEPTH, lines=analyze_position(game)[:limit])
 
     @app.post("/api/review")
     def game_review():
@@ -61,6 +68,9 @@ def create_app():
             return jsonify(error=str(exc)), 400
         if not positions[-1].terminal:
             return jsonify(error="Finish the game before requesting a review."), 400
+        start = data.get("start", 0)
+        if type(start) is not int or not 0 <= start < len(positions) - 1:
+            return jsonify(error="Invalid review starting position."), 400
         return jsonify(
             depth=DEPTH,
             positions=[
@@ -70,7 +80,7 @@ def create_app():
                     "turn": game.turn,
                     "terminal": game.terminal,
                 }
-                for game in positions
+                for game in positions[start:]
             ],
         )
 

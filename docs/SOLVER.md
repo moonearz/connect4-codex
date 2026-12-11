@@ -3,7 +3,7 @@
 The optional reference is [Pascal Pons's Connect4 solver](https://github.com/PascalPons/connect4),
 pinned at revision `d6ba50d8aaf2308c769d9bf2abd42d90f34baf41`. It computes exact
 per-column scores using its strong solver. This project runs it as a standalone
-subprocess for evaluation, without an opening book. It is not a playable web
+subprocess for benchmarking and optional position analysis, without an opening book. It is not a playable web
 opponent and is never imported by the agents, engine or learning code.
 
 ## Build the optional executable
@@ -27,6 +27,24 @@ Upstream code is **AGPL-3.0-or-later**. Its original source, copyright notices a
 not vendored or distributed with the Python package. Keep upstream notices and
 license obligations in mind if separately redistributing that solver. Building it
 does not select or change this project's license.
+
+## Enable exact position analysis
+
+After building the solver, start the web app with its executable path:
+
+```bash
+CONNECT4_EXACT_SOLVER="$PWD/.solver/c4solver" flask --app connect4.web run
+```
+
+Position analysis uses the exact move rankings when available. Each request has
+a one-second solver budget and one solver can run per web worker. If the exact
+ranking is unavailable, the app shows a five-move estimate. Exact rankings can
+have shorter continuations when the budget runs out. The finished-game graph
+uses the same depth-limited evaluation across all its positions.
+
+The normal Docker image does not include the solver. A custom container launch
+can mount a compatible executable read-only and set `CONNECT4_EXACT_SOLVER` to
+its path inside the container. Enable it only with an executable you trust.
 
 ## Reproduce the evaluation
 

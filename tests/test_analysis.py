@@ -70,3 +70,49 @@ def test_review_shows_final_yellow_win():
     client = create_app().test_client()
     response = client.post("/api/review", json={"moves": [0, 1, 0, 1, 2, 1, 2, 1]})
     assert response.json["positions"][-1]["winner"] == 1
+
+
+def test_review_starts_at_custom_position():
+    client = create_app().test_client()
+    moves = [0, 1, 0, 1, 0, 2, 0]
+    response = client.post("/api/review", json={"moves": moves, "start": 6})
+    assert response.status_code == 200
+    start, end = response.json["positions"]
+    assert start["win_in"] == 1
+    assert not start["terminal"]
+    assert end["terminal"]
+    for bad_start in (True, -1, 7):
+        bad = client.post("/api/review", json={"moves": moves, "start": bad_start})
+        assert bad.status_code == 400
+
+
+def test_exact_analysis_ranks_all_moves_and_keeps_proven_prefix(monkeypatch):
+    from connect4.solver import Analysis, ExactSolver, SolverTimeout
+
+    def analyze(self, moves):
+        if len(moves) == 6:
+            return Analysis((18, 0, 0, 0, 0, 0, 0))
+        raise SolverTimeout("test timeout")
+
+    monkeypatch.setattr(ExactSolver, "analyze", analyze)
+    monkeypatch.setenv("CONNECT4_EXACT_SOLVER", __file__)
+    client = create_app().test_client()
+    response = client.post(
+        "/api/analysis", json={"moves": [0, 1, 0, 1, 0, 2], "limit": 2}
+    )
+    assert response.json["exact"]
+    first, second = response.json["lines"]
+    assert first["column"] == 0
+    assert first["winner"] == 0 and first["win_in"] == 1
+    assert second["line"] == [3]
+    assert second["score"] == 0
+
+
+def test_unavailable_exact_solver_falls_back_to_estimate(monkeypatch, tmp_path):
+    monkeypatch.setenv("CONNECT4_EXACT_SOLVER", str(tmp_path / "missing"))
+    client = create_app().test_client()
+    response = client.post("/api/analysis", json={"moves": [], "limit": 1})
+    assert response.status_code == 200
+    assert response.json["exact"] is False
+    assert response.json["depth"] == 5
+    assert len(response.json["lines"]) == 1
