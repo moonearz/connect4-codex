@@ -53,3 +53,10 @@ def analyze_position(game: Game):
         {"column": line[0], "line": line, **_evaluation(game, score)}
         for score, line in ranked
     ]
+
+
+@lru_cache(maxsize=512)
+def evaluate_position(game: Game):
+    """Evaluate the best continuation without ranking every root move."""
+    score, _ = _search(game, DEPTH, -inf, inf)
+    return _evaluation(game, score)

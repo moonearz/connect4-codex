@@ -258,3 +258,35 @@ select:focus-visible {
 .analysis-line:hover {
   background: #dfe9dc;
 }
+.review-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+#review-graph {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  background: #f3f4ed;
+  cursor: pointer;
+}
+.review-center {
+  stroke: #85978a;
+  stroke-dasharray: 4 3;
+}
+#review-line {
+  fill: none;
+  stroke: #355c4d;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+#review-marker {
+  fill: #955519;
+}
+#review-reading {
+  margin-top: 10px;
+}
+#review-move {
+  width: 100%;
+  accent-color: #355c4d;
+}

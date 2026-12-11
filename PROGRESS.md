@@ -111,3 +111,5 @@
 
 - Added live position analysis with ranked legal moves, Red-perspective evaluations,
   and playable principal variations. The analysis board preserves the active game.
+- Finished games can now be reviewed with a move-by-move evaluation graph.
+  Selecting a point replays that position and can seed a new analysis variation.

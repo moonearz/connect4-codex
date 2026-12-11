@@ -36,3 +36,37 @@ def test_analysis_rejects_invalid_input_and_handles_terminal_positions():
     moves = [0, 1, 0, 1, 0, 2, 0]
     assert client.post("/api/analysis", json={"moves": moves}).json["lines"] == []
     assert client.post("/api/analysis", json={"moves": moves + [3]}).status_code == 400
+
+
+def test_review_includes_start_all_moves_and_final_evaluation():
+    client = create_app().test_client()
+    moves = [0, 1, 0, 1, 0, 2, 0]
+    response = client.post("/api/review", json={"moves": moves})
+    assert response.status_code == 200
+    positions = response.json["positions"]
+    assert len(positions) == len(moves) + 1
+    assert not any(cell for row in positions[0]["board"] for cell in row)
+    assert positions[1]["board"][-1][0] == 1
+    assert positions[-2]["win_in"] == 1
+    assert positions[-1]["terminal"]
+    assert positions[-1]["winner"] == 0
+    assert positions[-1]["win_in"] == 0
+
+    for index in (0, 1, 5, 6):
+        best = client.post(
+            "/api/analysis", json={"moves": moves[:index], "limit": 1}
+        ).json["lines"][0]
+        for field in ("score", "winner", "win_in"):
+            assert positions[index][field] == best[field]
+
+
+def test_review_requires_a_complete_valid_game():
+    client = create_app().test_client()
+    for moves in (None, [0], [0, 1, 0, 1, 0, 2, 0, 3]):
+        assert client.post("/api/review", json={"moves": moves}).status_code == 400
+
+
+def test_review_shows_final_yellow_win():
+    client = create_app().test_client()
+    response = client.post("/api/review", json={"moves": [0, 1, 0, 1, 2, 1, 2, 1]})
+    assert response.json["positions"][-1]["winner"] == 1

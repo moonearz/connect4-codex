@@ -5,7 +5,9 @@ let moves = [],
   generation = 0,
   analysisMode = false,
   savedGame = null,
-  analysisRequest = null;
+  analysisRequest = null,
+  reviewRequest = null,
+  reviewData = null;
 for (let c = 0; c < 7; c++) {
   const button = document.createElement("button");
   button.textContent = "↓";
@@ -14,9 +16,9 @@ for (let c = 0; c < 7; c++) {
   button.addEventListener("click", () => update([...moves, c]));
   $("columns").append(button);
 }
-function render() {
+function renderBoard(board) {
   $("board").replaceChildren();
-  for (const [r, row] of state.board.entries())
+  for (const [r, row] of board.entries())
     for (const [c, value] of row.entries()) {
       const cell = document.createElement("div");
       cell.className = `cell p${value}`;
@@ -26,6 +28,11 @@ function render() {
       );
       $("board").append(cell);
     }
+}
+function render() {
+  renderBoard(state.board);
+  $("review").hidden = analysisMode || !state.terminal;
+  $("review-request").disabled = busy || !!reviewRequest;
   $("analysis-toggle").disabled = busy;
   $("analysis-back").disabled = busy || !moves.length;
   const computer = state.mode === "computer";
@@ -61,6 +68,7 @@ async function update(next, reset = false) {
   if (busy && !reset) return;
   const token = ++generation;
   clearAnalysis();
+  if (!analysisMode) clearReview();
   busy = true;
   $("error").textContent = "";
   if (state) render();
@@ -111,13 +119,14 @@ function clearAnalysis() {
   $("analysis-status").textContent = "";
 }
 
-function formatEvaluation({ score, winner, win_in }) {
+function formatEvaluation({ score, winner, win_in, terminal }) {
   if (winner !== null) {
     const color = winner === 0 ? "Red" : "Yellow";
     return win_in === 0
       ? `${color} wins`
       : `${color} wins in ${win_in} ${win_in === 1 ? "move" : "moves"}`;
   }
+  if (terminal) return "Draw";
   return score > 0 ? `+${score}` : String(score);
 }
 
@@ -170,7 +179,23 @@ $("analysis-toggle").onclick = () => {
   $("reset").textContent = analysisMode ? "Clear analysis board" : "New game";
   if (analysisMode) {
     savedGame = state;
-    state = { ...state, mode: "human" };
+    const index = Number($("review-move").value);
+    const position = reviewData?.positions[index];
+    if (position) {
+      moves = moves.slice(0, index);
+      state = {
+        ...state,
+        ...position,
+        moves,
+        winner: position.terminal ? savedGame.winner : null,
+        legal: position.terminal
+          ? []
+          : position.board[0].flatMap((cell, column) => cell === 0 ? [column] : []),
+        mode: "human",
+      };
+    } else {
+      state = { ...state, mode: "human" };
+    }
     render();
     showAnalysis();
   } else {
@@ -179,10 +204,87 @@ $("analysis-toggle").onclick = () => {
     moves = state.moves;
     savedGame = null;
     render();
+    if (reviewData) selectReviewMove(Number($("review-move").value));
   }
 };
 $("analysis-back").onclick = () => update(moves.slice(0, -1));
 $("analysis-limit").onchange = () => {
   if (!busy) showAnalysis();
+};
+function clearReview() {
+  reviewRequest?.abort();
+  reviewRequest = null;
+  reviewData = null;
+  $("review-status").hidden = true;
+  $("review-results").hidden = true;
+  $("review-request").hidden = false;
+}
+
+function graphPoint(evaluation, index, last) {
+  const advantage = evaluation.winner === null
+    ? Math.tanh(evaluation.score / 100)
+    : evaluation.winner === 0 ? 1 : -1;
+  return [10 + 400 * index / last, 70 - 60 * advantage];
+}
+
+function selectReviewMove(index) {
+  const position = reviewData.positions[index];
+  const label = index === 0 ? "Start" : `Move ${index} · Column ${moves[index - 1] + 1}`;
+  const text = `${label} · ${formatEvaluation(position)}`;
+  $("review-reading").textContent = text;
+  $("review-move").value = index;
+  $("review-move").setAttribute("aria-valuetext", text);
+  const [x, y] = graphPoint(position, index, moves.length);
+  $("review-marker").setAttribute("cx", x);
+  $("review-marker").setAttribute("cy", y);
+  renderBoard(position.board);
+  $("counter").textContent = index === 0 ? "Start" : `After move ${index}`;
+}
+
+$("review-request").onclick = async () => {
+  if (busy || !state.terminal || reviewRequest) return;
+  const controller = new AbortController();
+  reviewRequest = controller;
+  const gameMoves = moves;
+  $("review-request").disabled = true;
+  $("review-status").hidden = false;
+  $("review-status").textContent = "Analyzing finished game…";
+  try {
+    const response = await fetch(document.querySelector("main").dataset.reviewUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ moves: gameMoves }),
+      signal: controller.signal,
+    });
+    const data = await response.json();
+    if (controller.signal.aborted) return;
+    if (!response.ok) throw new Error(data.error || "Game review failed.");
+    reviewData = data;
+    $("review-line").setAttribute(
+      "points",
+      data.positions.map((position, index) => graphPoint(position, index, gameMoves.length).join(",")).join(" "),
+    );
+    $("review-move").max = gameMoves.length;
+    $("review-status").textContent = `Depth ${data.depth} · Select a move to review the board`;
+    $("review-request").hidden = true;
+    $("review-results").hidden = false;
+    if (!analysisMode) selectReviewMove(gameMoves.length);
+    else $("review-move").value = gameMoves.length;
+  } catch (error) {
+    if (!controller.signal.aborted) $("review-status").textContent = error.message;
+  } finally {
+    if (reviewRequest === controller) {
+      reviewRequest = null;
+      $("review-request").disabled = false;
+    }
+  }
+};
+$("review-move").oninput = (event) => selectReviewMove(Number(event.target.value));
+$("review-graph").onclick = (event) => {
+  const graph = $("review-graph");
+  const point = new DOMPoint(event.clientX, event.clientY)
+    .matrixTransform(graph.getScreenCTM().inverse());
+  const fraction = Math.max(0, Math.min(1, (point.x - 10) / 400));
+  selectReviewMove(Math.round(fraction * moves.length));
 };
 update([]);

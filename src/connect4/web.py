@@ -7,7 +7,7 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from connect4.agents import make_agent
-from connect4.analysis import DEPTH, analyze_position
+from connect4.analysis import DEPTH, analyze_position, evaluate_position
 from connect4.engine import COLS, ROWS, Game
 
 
@@ -49,6 +49,30 @@ def create_app():
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
         return jsonify(depth=DEPTH, lines=analyze_position(game)[:limit])
+
+    @app.post("/api/review")
+    def game_review():
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify(error="Send a JSON object."), 400
+        try:
+            positions = replay(data.get("moves"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        if not positions[-1].terminal:
+            return jsonify(error="Finish the game before requesting a review."), 400
+        return jsonify(
+            depth=DEPTH,
+            positions=[
+                {
+                    **evaluate_position(game),
+                    "board": game.board(),
+                    "turn": game.turn,
+                    "terminal": game.terminal,
+                }
+                for game in positions
+            ],
+        )
 
     @app.post("/api/game")
     def game_state():

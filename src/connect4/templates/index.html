@@ -13,6 +13,7 @@
   <body>
     <main
       data-game-url="{{ url_for('game_state') }}"
+      data-review-url="{{ url_for('game_review') }}"
       data-analysis-url="{{ url_for('position_analysis') }}"
     >
       <header><h1>Connect Four</h1></header>
@@ -81,6 +82,21 @@
             </div>
             <p id="analysis-status" role="status"></p>
             <ol id="analysis-lines"></ol>
+          </section>
+          <section id="review" class="analysis-panel" aria-label="Game review" hidden>
+            <button id="review-request" class="reset">Analyze finished game</button>
+            <p id="review-status" role="status" hidden></p>
+            <div id="review-results" hidden>
+              <div class="review-legend"><span>Red advantage</span><span>Yellow advantage</span></div>
+              <svg id="review-graph" viewBox="0 0 420 140" role="img"
+                   aria-label="Evaluation by move. Above center favors Red. Below favors Yellow.">
+                <line class="review-center" x1="10" x2="410" y1="70" y2="70"></line>
+                <polyline id="review-line"></polyline>
+                <circle id="review-marker" r="4"></circle>
+              </svg>
+              <label for="review-move" id="review-reading"></label>
+              <input id="review-move" type="range" min="0" step="1" value="0">
+            </div>
           </section>
         </div>
       </section>
