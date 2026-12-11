@@ -1,4 +1,4 @@
-"""Evaluation-only subprocess adapter for Pascal Pons's exact solver.
+"""Subprocess adapter for Pascal Pons's exact solver.
 
 No gameplay, agent or training module imports this adapter. Source and opening
 books are not bundled; build the optional executable with scripts/setup_solver.py.

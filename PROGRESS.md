@@ -108,3 +108,12 @@
 - Site-wide content and tooling belong in a separate infrastructure repository. Removed the project homepage, multi-application proxy template/renderer, multi-app checker and site environment example from this repository.
 - Public deployment documentation describes only this application's packaging and integration interface. It contains no server inventory or production configuration.
 - Preserved the deployment input guard test; all 103 remaining application/game/deployment tests pass. Lint/format, shell syntax and whitespace checks pass. No production changes were made.
+
+- Added live position analysis with ranked legal moves, Red-perspective evaluations,
+  and playable principal variations. The analysis board preserves the active game.
+- Finished games can now be reviewed with a move-by-move evaluation graph.
+  Selecting a point replays that position and can seed a new analysis variation.
+- Added a legal board editor with sequence import and undo. Play and analysis can
+  start from the setup position, and finished-game reviews exclude setup moves.
+- Live analysis can opt into the exact solver with a bounded request budget.
+  Finished-game reviews retain one consistent heuristic scale.

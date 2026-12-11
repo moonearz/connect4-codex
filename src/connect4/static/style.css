@@ -218,3 +218,89 @@ select:focus-visible {
     padding: 0 12px;
   }
 }
+.analysis-panel {
+  margin-bottom: 20px;
+  padding: 14px;
+  border: 1px solid #d2d9d1;
+  border-radius: 8px;
+  background: #fffefa;
+}
+.analysis-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.analysis-controls .reset,
+.analysis-controls select {
+  width: auto;
+}
+#analysis-toggle[aria-pressed="true"] {
+  background: #dfe9dc;
+}
+#analysis-status {
+  font-size: 13px;
+}
+#analysis-lines {
+  margin: 0;
+  padding-left: 24px;
+}
+.analysis-line {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  padding: 6px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.analysis-line:hover {
+  background: #dfe9dc;
+}
+.review-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+#review-graph {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  background: #f3f4ed;
+  cursor: pointer;
+}
+.review-center {
+  stroke: #85978a;
+  stroke-dasharray: 4 3;
+}
+#review-line {
+  fill: none;
+  stroke: #355c4d;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+#review-marker {
+  fill: #955519;
+}
+#review-reading {
+  margin-top: 10px;
+}
+#review-move {
+  width: 100%;
+  accent-color: #355c4d;
+}
+#setup p {
+  margin-top: 0;
+}
+#setup-import {
+  margin-bottom: 12px;
+}
+#setup-sequence {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid #d2d9d1;
+  border-radius: 6px;
+  font: inherit;
+}
