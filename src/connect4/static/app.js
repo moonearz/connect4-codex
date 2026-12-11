@@ -2,7 +2,10 @@ const $ = (id) => document.getElementById(id);
 let moves = [],
   state = null,
   busy = false,
-  generation = 0;
+  generation = 0,
+  analysisMode = false,
+  savedGame = null,
+  analysisRequest = null;
 for (let c = 0; c < 7; c++) {
   const button = document.createElement("button");
   button.textContent = "↓";
@@ -23,6 +26,8 @@ function render() {
       );
       $("board").append(cell);
     }
+  $("analysis-toggle").disabled = busy;
+  $("analysis-back").disabled = busy || !moves.length;
   const computer = state.mode === "computer";
   const playerName = (player) =>
     computer
@@ -55,11 +60,14 @@ function render() {
 async function update(next, reset = false) {
   if (busy && !reset) return;
   const token = ++generation;
+  clearAnalysis();
   busy = true;
   $("error").textContent = "";
   if (state) render();
   $("status").textContent =
-    $("mode").value === "computer" ? "Computer is thinking…" : "Loading…";
+    !analysisMode && $("mode").value === "computer"
+      ? "Computer is thinking…"
+      : "Loading…";
   try {
     const response = await fetch(
       document.querySelector("main").dataset.gameUrl,
@@ -68,7 +76,7 @@ async function update(next, reset = false) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           moves: next,
-          mode: $("mode").value,
+          mode: analysisMode ? "human" : $("mode").value,
           difficulty: $("difficulty").value,
           human_player: Number($("seat").value),
         }),
@@ -85,6 +93,7 @@ async function update(next, reset = false) {
     if (token === generation) {
       busy = false;
       if (state) render();
+      if (analysisMode && state) showAnalysis();
     }
   }
 }
@@ -96,4 +105,84 @@ $("mode").onchange = () => {
 };
 $("difficulty").onchange = () => update([], true);
 $("seat").onchange = () => update([], true);
+function clearAnalysis() {
+  analysisRequest?.abort();
+  $("analysis-lines").replaceChildren();
+  $("analysis-status").textContent = "";
+}
+
+function formatEvaluation({ score, winner, win_in }) {
+  if (winner !== null) {
+    const color = winner === 0 ? "Red" : "Yellow";
+    return win_in === 0
+      ? `${color} wins`
+      : `${color} wins in ${win_in} ${win_in === 1 ? "move" : "moves"}`;
+  }
+  return score > 0 ? `+${score}` : String(score);
+}
+
+async function showAnalysis() {
+  clearAnalysis();
+  if (state.terminal) {
+    $("analysis-status").textContent = "Game over. Go back to analyze a position.";
+    return;
+  }
+
+  const controller = new AbortController();
+  analysisRequest = controller;
+  $("analysis-status").textContent = "Analyzing position…";
+  try {
+    const response = await fetch(document.querySelector("main").dataset.analysisUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ moves, limit: Number($("analysis-limit").value) }),
+      signal: controller.signal,
+    });
+    const data = await response.json();
+    if (controller.signal.aborted) return;
+    if (!response.ok) throw new Error(data.error || "Analysis failed.");
+    $("analysis-status").textContent =
+      `Depth ${data.depth} · Positive favors Red, negative favors Yellow`;
+    for (const line of data.lines) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.className = "analysis-line";
+      button.textContent =
+        `${formatEvaluation(line)} · ${line.line.map((c) => c + 1).join(" → ")}`;
+      button.title = "Play this continuation (column numbers)";
+      button.addEventListener("click", () => update([...moves, ...line.line]));
+      item.append(button);
+      $("analysis-lines").append(item);
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) $("analysis-status").textContent = error.message;
+  }
+}
+
+$("analysis-toggle").onclick = () => {
+  if (!state || busy) return;
+  analysisMode = !analysisMode;
+  $("analysis-toggle").setAttribute("aria-pressed", String(analysisMode));
+  $("analysis").hidden = !analysisMode;
+  $("mode").disabled = analysisMode;
+  $("difficulty").disabled = analysisMode || $("mode").value === "human";
+  $("seat").disabled = analysisMode;
+  $("reset").textContent = analysisMode ? "Clear analysis board" : "New game";
+  if (analysisMode) {
+    savedGame = state;
+    state = { ...state, mode: "human" };
+    render();
+    showAnalysis();
+  } else {
+    clearAnalysis();
+    state = savedGame;
+    moves = state.moves;
+    savedGame = null;
+    render();
+  }
+};
+$("analysis-back").onclick = () => update(moves.slice(0, -1));
+$("analysis-limit").onchange = () => {
+  if (!busy) showAnalysis();
+};
 update([]);

@@ -11,7 +11,10 @@
     <script defer src="{{ url_for('static', filename='app.js') }}"></script>
   </head>
   <body>
-    <main data-game-url="{{ url_for('game_state') }}">
+    <main
+      data-game-url="{{ url_for('game_state') }}"
+      data-analysis-url="{{ url_for('position_analysis') }}"
+    >
       <header><h1>Connect Four</h1></header>
       <section class="play-area" aria-label="Connect Four game">
         <aside aria-label="Game settings">
@@ -50,6 +53,9 @@
             >
           </div>
           <button id="reset" class="reset">New game</button>
+          <button id="analysis-toggle" class="reset" aria-pressed="false">
+            Analysis mode
+          </button>
           <p class="hint">
             Choose a column. Connect four horizontally, vertically, or
             diagonally.
@@ -63,6 +69,19 @@
           <div id="columns" class="columns" aria-label="Choose column"></div>
           <div id="board" class="board" aria-label="Game board"></div>
           <p id="error" role="alert"></p>
+          <section id="analysis" class="analysis-panel" aria-label="Position analysis" hidden>
+            <div class="analysis-controls">
+              <button id="analysis-back" class="reset">Previous move</button>
+              <label for="analysis-limit">Top moves</label>
+              <select id="analysis-limit">
+                {% for count in range(1, 8) %}
+                  <option value="{{ count }}"{% if count == 3 %} selected{% endif %}>{{ count }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <p id="analysis-status" role="status"></p>
+            <ol id="analysis-lines"></ol>
+          </section>
         </div>
       </section>
     </main>

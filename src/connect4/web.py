@@ -7,7 +7,17 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from connect4.agents import make_agent
-from connect4.engine import Game
+from connect4.analysis import DEPTH, analyze_position
+from connect4.engine import COLS, ROWS, Game
+
+
+def replay(moves):
+    if not isinstance(moves, list) or len(moves) > ROWS * COLS:
+        raise ValueError("Send a list of up to 42 moves.")
+    positions = [Game()]
+    for move in moves:
+        positions.append(positions[-1].play(move))
+    return positions
 
 
 def create_app():
@@ -25,6 +35,20 @@ def create_app():
     @app.get("/")
     def index():
         return render_template("index.html")
+
+    @app.post("/api/analysis")
+    def position_analysis():
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify(error="Send a JSON object."), 400
+        limit = data.get("limit", 3)
+        if type(limit) is not int or not 1 <= limit <= COLS:
+            return jsonify(error="Request between 1 and 7 lines."), 400
+        try:
+            game = replay(data.get("moves", []))[-1]
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        return jsonify(depth=DEPTH, lines=analyze_position(game)[:limit])
 
     @app.post("/api/game")
     def game_state():
@@ -44,10 +68,8 @@ def create_app():
             or difficulty not in ("easy", "medium", "hard", "mcts", "learned")
         ):
             return jsonify(error="Invalid game settings."), 400
-        game = Game()
         try:
-            for move in moves:
-                game = game.play(move)
+            game = replay(moves)[-1]
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
         moves = moves.copy()

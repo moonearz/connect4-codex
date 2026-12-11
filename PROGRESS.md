@@ -108,3 +108,6 @@
 - Site-wide content and tooling belong in a separate infrastructure repository. Removed the project homepage, multi-application proxy template/renderer, multi-app checker and site environment example from this repository.
 - Public deployment documentation describes only this application's packaging and integration interface. It contains no server inventory or production configuration.
 - Preserved the deployment input guard test; all 103 remaining application/game/deployment tests pass. Lint/format, shell syntax and whitespace checks pass. No production changes were made.
+
+- Added live position analysis with ranked legal moves, Red-perspective evaluations,
+  and playable principal variations. The analysis board preserves the active game.
