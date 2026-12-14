@@ -131,3 +131,8 @@
   90 solved openings. The existing learned evaluator led win/draw preservation
   and latency. The best neural checkpoint still trailed both existing evaluators
   on exact first-move agreement. See `experiments/neural-holdout/RESULTS.md`.
+- An optional native search improved first-move agreement from 303/330 to
+  315/330 and full top-three agreement from 268/330 to 290/330 against the
+  learned depth-four baseline. The candidate was selected on the pilot
+  boards and measured on the independent corpus with an 8 ms search budget.
+  See `experiments/analysis-search/README.md`.
