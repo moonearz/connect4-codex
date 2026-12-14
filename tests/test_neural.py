@@ -1,5 +1,7 @@
 """Tests for the optional neural experiment."""
 
+import json
+
 import pytest
 
 torch = pytest.importorskip("torch")
@@ -9,6 +11,7 @@ from connect4.solver import replay  # noqa: E402
 from scripts.neural_pilot import (  # noqa: E402
     Example,
     board_key,
+    frozen_test,
     sample_positions,
     training_tensors,  # noqa: E402
 )
@@ -33,6 +36,18 @@ def test_samples_exclude_all_previously_selected_groups():
     assert first_keys.isdisjoint(second_keys)
 
 
+def test_frozen_test_reserves_reflections_without_filling_missing_labels(tmp_path):
+    moves = [0, 1, 2, 3]
+    rows = [{"moves": moves, "stage": "opening", "scores": None}]
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps({"test_labels": rows}))
+    excluded = set()
+    assert frozen_test(path, excluded) == rows
+    assert board_key(replay([6, 5, 4, 3])) in excluded
+    with pytest.raises(ValueError, match="overlapping"):
+        frozen_test(path, excluded)
+
+
 def test_oracle_targets_preserve_ties_and_flip_with_augmentation():
     moves = (0,) * 6
     game = replay(moves)
@@ -48,10 +63,19 @@ def test_oracle_targets_preserve_ties_and_flip_with_augmentation():
     assert weights.tolist() == [4, 4]
 
 
-def test_neural_search_ranks_immediate_win_and_returns_legal_lines(tmp_path):
+@pytest.mark.parametrize("scaled_checkpoint", [False, True])
+def test_neural_search_ranks_immediate_win_and_returns_legal_lines(
+    tmp_path, scaled_checkpoint
+):
     torch.set_num_threads(1)
     checkpoint = tmp_path / "model.pt"
-    torch.save(PolicyValue().state_dict(), checkpoint)
+    model = PolicyValue((192, 128, 96)) if scaled_checkpoint else PolicyValue()
+    state = model.state_dict()
+    artifact = (
+        {"widths": model.widths, "weights": state} if scaled_checkpoint else state
+    )
+    torch.save(artifact, checkpoint)
+    assert load_model(checkpoint).widths == model.widths
     model = load_model(checkpoint)
     # Yellow to move has a one-disc vertical win in column 1.
     game = replay([0, 1, 0, 1, 2, 1, 2])

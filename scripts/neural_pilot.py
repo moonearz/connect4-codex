@@ -19,7 +19,7 @@ from connect4.agents import evaluate
 from connect4.analysis import DEPTH, analyze_position, rank_moves
 from connect4.engine import COLS, ROWS, Game
 from connect4.learning import LearningAgent
-from connect4.neural import PolicyValue, analyze, encode, load_model
+from connect4.neural import DEFAULT_WIDTHS, PolicyValue, analyze, encode, load_model
 from connect4.solver import ExactSolver, SolverTimeout, outcome, replay
 from connect4.tactics import tactical_moves
 
@@ -195,9 +195,9 @@ def training_tensors(samples, labels):
     )
 
 
-def train(samples, labels, seed, steps, deadline):
+def train(samples, labels, seed, steps, deadline, widths=DEFAULT_WIDTHS):
     torch.manual_seed(seed)
-    model = PolicyValue()
+    model = PolicyValue(widths)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.002)
     boards, masks, policies, values, weights = training_tensors(samples, labels)
     generator = torch.Generator().manual_seed(seed)
@@ -310,10 +310,29 @@ def timed_probe(args, solver, teachers):
     }
 
 
+def frozen_test(path, excluded):
+    rows = json.loads(path.read_text())["test_labels"]
+    for row in rows:
+        game = replay(row["moves"])
+        key = board_key(game)
+        if game.terminal or key in excluded or stage(row["moves"]) != row["stage"]:
+            raise ValueError("Frozen test contains an invalid or overlapping position.")
+        excluded.add(key)
+    return rows
+
+
 def experiment(args, solver, teachers, deadline):
     excluded = held_out_keys()
     rng = random.Random(args.seed)
-    test = sample_positions(random.Random(args.seed + 1), args.test_per_stage, excluded)
+    test_rows = (
+        frozen_test(args.reference / "results.json", excluded)
+        if args.reference
+        else None
+    )
+    if test_rows is None:
+        test = sample_positions(
+            random.Random(args.seed + 1), args.test_per_stage, excluded
+        )
     calibration = sample_positions(random.Random(args.seed + 2), 8, excluded)
     samples = []
     for _ in range(args.games):
@@ -325,6 +344,7 @@ def experiment(args, solver, teachers, deadline):
             if board_key(sample.game) not in excluded
         )
 
+    print(f"Generated {len(samples):,} training examples.", flush=True)
     # Label one observed orientation/order per board group, then propagate its
     # scores to every training occurrence with the appropriate reflection.
     pool = {board_key(sample.game): sample for sample in samples}
@@ -339,11 +359,13 @@ def experiment(args, solver, teachers, deadline):
             for item in rng.sample(moves, min(len(moves), args.labels_per_stage))
         )
     rng.shuffle(attempts)
-    test_rows = oracle_queries(solver, test, args.timeout, deadline - 30)
-    if len(test_rows) != len(test):
-        raise TimeoutError("Pilot budget could not cover the full test corpus.")
+    if test_rows is None:
+        test_rows = oracle_queries(solver, test, args.timeout, deadline - 30)
+        if len(test_rows) != len(test):
+            raise TimeoutError("Pilot budget could not cover the full test corpus.")
     train_rows = oracle_queries(solver, attempts, args.timeout, deadline - 25)
 
+    print(f"Oracle coverage: {coverage(train_rows)}", flush=True)
     canonical_labels = {}
     for row in train_rows:
         if row["scores"] is not None:
@@ -364,10 +386,17 @@ def experiment(args, solver, teachers, deadline):
     for name, targets in (("self_play", {}), ("oracle_augmented", labels)):
         if name == "oracle_augmented" and not targets:
             raise RuntimeError("No oracle labels resolved for the augmentation arm.")
-        model, training[name] = train(samples, targets, args.seed, args.steps, deadline)
+        model, training[name] = train(
+            samples, targets, args.seed, args.steps, deadline, args.widths
+        )
         path = args.output / f"{name}.pt"
-        torch.save(model.state_dict(), path)
+        torch.save({"widths": model.widths, "weights": model.state_dict()}, path)
         models[name] = load_model(path)
+        print(f"Trained {name} in {training[name]['batch_seconds']:.1f}s.", flush=True)
+
+    if args.reference:
+        for name in ("self_play", "oracle_augmented"):
+            models[f"pilot_{name}"] = load_model(args.reference / f"{name}.pt")
 
     calibration_boards = [replay(moves) for _, moves in calibration]
     baseline_timing = latency(
@@ -409,6 +438,10 @@ def experiment(args, solver, teachers, deadline):
         }
     return {
         "training": training,
+        "parameters": {
+            name: sum(param.numel() for param in model.parameters())
+            for name, model in models.items()
+        },
         "training_examples": len(samples),
         "training_unique_by_stage": dict(
             Counter(stage(sample.moves) for sample in pool.values())
@@ -435,6 +468,12 @@ def main():
     parser.add_argument(
         "--output", type=Path, default=ROOT / "experiments/neural-pilot"
     )
+    parser.add_argument("--widths", type=int, nargs="+", default=DEFAULT_WIDTHS)
+    parser.add_argument(
+        "--reference",
+        type=Path,
+        help="Reuse a prior test set and benchmark its checkpoints.",
+    )
     parser.add_argument("--seed", type=int, default=12026)
     parser.add_argument("--games", type=int, default=400)
     parser.add_argument("--labels-per-stage", type=int, default=100)
@@ -445,6 +484,10 @@ def main():
     args = parser.parse_args()
     if min(args.games, args.labels_per_stage, args.test_per_stage, args.steps) < 1:
         parser.error("Game, label, test and training counts must be positive.")
+    if any(width < 1 for width in args.widths):
+        parser.error("Layer widths must be positive.")
+    if args.reference and args.reference.resolve() == args.output.resolve():
+        parser.error("Output and reference directories must differ.")
     if not math.isfinite(args.budget) or args.budget <= 30:
         parser.error(
             "Set a finite budget greater than the 30-second evaluation reserve."
@@ -462,6 +505,7 @@ def main():
     report["args"] = vars(args) | {
         "solver": args.solver.name,
         "output": args.output.name,
+        "reference": args.reference.name if args.reference else None,
     }
     report["environment"] = {
         "python": platform.python_version(),

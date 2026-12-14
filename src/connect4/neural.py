@@ -9,6 +9,7 @@ from connect4.agents import ordered
 from connect4.analysis import WIN, rank_moves
 from connect4.engine import COLS, ROWS
 
+DEFAULT_WIDTHS = (96, 64)
 CELL_MASKS = tuple(1 << (c * (ROWS + 1) + r) for r in range(ROWS) for c in range(COLS))
 
 
@@ -22,13 +23,21 @@ def encode(game):
 
 
 class PolicyValue(nn.Module):
-    def __init__(self):
+    def __init__(self, widths=DEFAULT_WIDTHS):
         super().__init__()
-        self.shared = nn.Sequential(
-            nn.Linear(2 * ROWS * COLS, 96), nn.ReLU(), nn.Linear(96, 64), nn.ReLU()
-        )
-        self.policy = nn.Linear(64, COLS)
-        self.value = nn.Sequential(nn.Linear(64, 1), nn.Tanh())
+        self.widths = tuple(widths)
+        if not self.widths or any(
+            type(width) is not int or width < 1 for width in self.widths
+        ):
+            raise ValueError("Specify positive layer widths.")
+        layers = []
+        previous = 2 * ROWS * COLS
+        for width in self.widths:
+            layers.extend((nn.Linear(previous, width), nn.ReLU()))
+            previous = width
+        self.shared = nn.Sequential(*layers)
+        self.policy = nn.Linear(previous, COLS)
+        self.value = nn.Sequential(nn.Linear(previous, 1), nn.Tanh())
 
     def forward(self, board):
         features = self.shared(board)
@@ -36,8 +45,13 @@ class PolicyValue(nn.Module):
 
 
 def load_model(path):
-    model = PolicyValue()
-    model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    if "weights" in checkpoint:
+        model = PolicyValue(checkpoint["widths"])
+        weights = checkpoint["weights"]
+    else:
+        model, weights = PolicyValue(), checkpoint
+    model.load_state_dict(weights)
     return model.eval()
 
 

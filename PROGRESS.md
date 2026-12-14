@@ -123,3 +123,7 @@
   on the solved test subset, with equal win/draw preservation. Both lagged
   the existing evaluators on move quality and remain experimental.
   See `experiments/neural-pilot/RESULTS.md` for stage and latency results.
+- Scaled the neural pilot to 3,000 games and 54,184 parameters. Large self-play
+  gained three exact matches and one preserved win/draw on the frozen corpus
+  relative to small self-play. It remains experimental.
+  See `experiments/neural-scaled/RESULTS.md`.
