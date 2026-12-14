@@ -335,9 +335,9 @@ def independent_keys(path):
 def experiment(args, solver, teachers, deadline):
     excluded = held_out_keys()
     if not args.historical_split:
-        excluded.update(
-            independent_keys(ROOT / "experiments/neural-holdout/corpus.json")
-        )
+        for folder in ("neural-holdout", "neural-distill"):
+            path = ROOT / "experiments" / folder / "corpus.json"
+            excluded.update(independent_keys(path))
     rng = random.Random(args.seed)
     test_rows = (
         frozen_test(args.reference / "results.json", excluded)

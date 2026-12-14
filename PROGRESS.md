@@ -136,3 +136,8 @@
   learned depth-four baseline. The candidate was selected on the pilot
   boards and measured on the independent corpus with an 8 ms search budget.
   See `experiments/analysis-search/README.md`.
+- Trained 54k, 3.8M and 10.8M policy/value networks on full native search
+  rankings plus offline exact labels. The 3.8M model matched 313/338 oracle
+  first moves on a fresh holdout. The 10.8M model improved raw policy
+  agreement but completed a shallower search within the calibration budget.
+  See `experiments/neural-distill/RESULTS.md`.
