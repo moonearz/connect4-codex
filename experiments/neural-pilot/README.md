@@ -19,7 +19,7 @@ python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/
 python -m pip install -e '.[neural]'
 python scripts/setup_solver.py
 python scripts/neural_pilot.py --probe
-python scripts/neural_pilot.py --budget 113 --output /tmp/connect4-neural-rerun
+python scripts/neural_pilot.py --historical-split --budget 113 --output /tmp/connect4-neural-rerun
 ```
 
 The probe measured 0.131 seconds for eight games, 0.925 seconds for six solver

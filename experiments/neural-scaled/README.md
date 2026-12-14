@@ -11,7 +11,7 @@ Follow the CPU pilot setup, then run from the repo root:
 
 ```bash
 python scripts/neural_pilot.py \
-  --games 3000 --labels-per-stage 240 --steps 5000 --widths 192 128 96 \
+  --historical-split --games 3000 --labels-per-stage 240 --steps 5000 --widths 192 128 96 \
   --reference experiments/neural-pilot --output /tmp/connect4-neural-scaled \
   --budget 300
 ```

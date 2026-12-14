@@ -321,8 +321,23 @@ def frozen_test(path, excluded):
     return rows
 
 
+def independent_keys(path):
+    if not path.is_file():
+        return set()
+    corpus = json.loads(path.read_text())
+    return {
+        board_key(replay(row["moves"]))
+        for group in ("positions", "calibration_positions")
+        for row in corpus[group]
+    }
+
+
 def experiment(args, solver, teachers, deadline):
     excluded = held_out_keys()
+    if not args.historical_split:
+        excluded.update(
+            independent_keys(ROOT / "experiments/neural-holdout/corpus.json")
+        )
     rng = random.Random(args.seed)
     test_rows = (
         frozen_test(args.reference / "results.json", excluded)
@@ -464,6 +479,11 @@ def neural_runner(model, depth):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", action="store_true")
+    parser.add_argument(
+        "--historical-split",
+        action="store_true",
+        help="Reproduce a run recorded before the independent holdout was added.",
+    )
     parser.add_argument("--solver", type=Path, default=ROOT / ".solver/c4solver")
     parser.add_argument(
         "--output", type=Path, default=ROOT / "experiments/neural-pilot"

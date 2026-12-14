@@ -127,3 +127,7 @@
   gained three exact matches and one preserved win/draw on the frozen corpus
   relative to small self-play. It remains experimental.
   See `experiments/neural-scaled/RESULTS.md`.
+- Published a fresh 360-position analysis holdout with 330 exact labels and
+  90 solved openings. The existing learned evaluator led win/draw preservation
+  and latency. The best neural checkpoint still trailed both existing evaluators
+  on exact first-move agreement. See `experiments/neural-holdout/RESULTS.md`.

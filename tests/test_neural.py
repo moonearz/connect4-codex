@@ -8,10 +8,12 @@ torch = pytest.importorskip("torch")
 
 from connect4.neural import PolicyValue, analyze, encode, load_model  # noqa: E402
 from connect4.solver import replay  # noqa: E402
+from scripts.neural_holdout import sample, scores_for_top_three  # noqa: E402
 from scripts.neural_pilot import (  # noqa: E402
     Example,
     board_key,
     frozen_test,
+    independent_keys,
     sample_positions,
     training_tensors,  # noqa: E402
 )
@@ -87,3 +89,29 @@ def test_neural_search_ranks_immediate_win_and_returns_legal_lines(
         for column in row["line"]:
             position = position.play(column)
         assert not row["exact"]
+
+
+def test_independent_corpus_keeps_unsolved_and_calibration_boards_out(tmp_path):
+    path = tmp_path / "corpus.json"
+    rows = sample(87, 2, set())
+    calibration = sample(88, 1, {board_key(replay(row["moves"])) for row in rows})
+    path.write_text(
+        json.dumps({"positions": rows, "calibration_positions": calibration})
+    )
+    held = independent_keys(path)
+    assert len(held) == 9
+    extra = sample(87, 2, held)
+    assert held.isdisjoint(board_key(replay(row["moves"])) for row in extra)
+
+
+def test_exact_top_three_accepts_ties_and_skips_timeouts():
+    scores = [6, 6, 0, 0, -2, None, -3]
+    rows = [
+        {"scores": scores, "columns": [1, 0, 3]},
+        {"scores": scores, "columns": [2, 0, 1]},
+        {"scores": None, "columns": [0, 1, 2]},
+    ]
+    assert scores_for_top_three(rows) == {
+        "optimal_in_top_three": [2, 2],
+        "exact_top_three": [1, 2],
+    }
