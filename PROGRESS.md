@@ -117,3 +117,9 @@
   start from the setup position, and finished-game reviews exclude setup moves.
 - Live analysis can opt into the exact solver with a bounded request budget.
   Finished-game reviews retain one consistent heuristic scale.
+
+- Trained two small CPU policy/value checkpoints in a separate experiment.
+  Oracle augmentation gained one exact top-move match over self-play alone
+  on the solved test subset, with equal win/draw preservation. Both lagged
+  the existing evaluators on move quality and remain experimental.
+  See `experiments/neural-pilot/RESULTS.md` for stage and latency results.
