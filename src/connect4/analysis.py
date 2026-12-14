@@ -13,17 +13,19 @@ DEPTH = 5
 WIN = 100_000
 
 
-def _search(game, depth, alpha, beta):
+def _search(game, depth, alpha, beta, evaluator=evaluate, move_order=ordered):
     if game.winner is not None:
         return -WIN - depth, ()
     if game.terminal:
         return 0, ()
     if depth == 0:
-        return evaluate(game), ()
+        return evaluator(game), ()
 
     best_score, best_line = -inf, ()
-    for move in ordered(game):
-        value, line = _search(game.play(move), depth - 1, -beta, -alpha)
+    for move in move_order(game):
+        value, line = _search(
+            game.play(move), depth - 1, -beta, -alpha, evaluator, move_order
+        )
         score = -value
         if score > best_score:
             best_score, best_line = score, (move, *line)
@@ -44,17 +46,23 @@ def _evaluation(game, score):
     return {"score": red_score, "winner": None, "win_in": None}
 
 
-@lru_cache(maxsize=256)
-def analyze_position(game: Game):
+def rank_moves(game, depth, evaluator=evaluate, move_order=ordered, root_order=ordered):
     """Score every legal first move with a full search window."""
     ranked = []
-    for move in ordered(game):
-        value, line = _search(game.play(move), DEPTH - 1, -inf, inf)
+    for move in root_order(game):
+        value, line = _search(
+            game.play(move), depth - 1, -inf, inf, evaluator, move_order
+        )
         ranked.append((-value, (move, *line)))
     ranked.sort(key=lambda item: item[0], reverse=True)
+    return ranked
+
+
+@lru_cache(maxsize=256)
+def analyze_position(game: Game):
     return [
         {"column": line[0], "line": line, **_evaluation(game, score)}
-        for score, line in ranked
+        for score, line in rank_moves(game, DEPTH)
     ]
 
 

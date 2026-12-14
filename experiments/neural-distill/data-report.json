@@ -1,0 +1,48 @@
+{
+  "seed": 320812,
+  "games": 6500,
+  "teacher_ms": 5,
+  "teacher_per_stage": 24000,
+  "oracle_per_stage": 650,
+  "test_per_stage": 120,
+  "rows": {
+    "dev": 384,
+    "train": 72000
+  },
+  "train_oracle": {
+    "opening": {
+      "attempted": 650,
+      "solved": 348
+    },
+    "midgame": {
+      "attempted": 650,
+      "solved": 647
+    },
+    "endgame": {
+      "attempted": 650,
+      "solved": 650
+    }
+  },
+  "test_oracle": {
+    "opening": {
+      "attempted": 120,
+      "solved": 98
+    },
+    "midgame": {
+      "attempted": 120,
+      "solved": 120
+    },
+    "endgame": {
+      "attempted": 120,
+      "solved": 120
+    }
+  },
+  "seconds": 425.90021426100066,
+  "teacher_sha256": "e3409c16436b3cb720d6345ae2f09458b79022944756c8ce6a287555c459e2df",
+  "oracle_sha256": "d48fc12e9958e318f109dcae671200c8458dcced0efd93c955c88f1a977ad1c1",
+  "oracle_timeouts": {
+    "opening": 0.7,
+    "midgame": 0.45,
+    "endgame": 0.3
+  }
+}

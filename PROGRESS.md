@@ -117,3 +117,27 @@
   start from the setup position, and finished-game reviews exclude setup moves.
 - Live analysis can opt into the exact solver with a bounded request budget.
   Finished-game reviews retain one consistent heuristic scale.
+
+- Trained two small CPU policy/value checkpoints in a separate experiment.
+  Oracle augmentation gained one exact top-move match over self-play alone
+  on the solved test subset, with equal win/draw preservation. Both lagged
+  the existing evaluators on move quality and remain experimental.
+  See `experiments/neural-pilot/RESULTS.md` for stage and latency results.
+- Scaled the neural pilot to 3,000 games and 54,184 parameters. Large self-play
+  gained three exact matches and one preserved win/draw on the frozen corpus
+  relative to small self-play. It remains experimental.
+  See `experiments/neural-scaled/RESULTS.md`.
+- Published a fresh 360-position analysis holdout with 330 exact labels and
+  90 solved openings. The existing learned evaluator led win/draw preservation
+  and latency. The best neural checkpoint still trailed both existing evaluators
+  on exact first-move agreement. See `experiments/neural-holdout/RESULTS.md`.
+- An optional native search improved first-move agreement from 303/330 to
+  315/330 and full top-three agreement from 268/330 to 290/330 against the
+  learned depth-four baseline. The candidate was selected on the pilot
+  boards and measured on the independent corpus with an 8 ms search budget.
+  See `experiments/analysis-search/README.md`.
+- Trained 54k, 3.8M and 10.8M policy/value networks on full native search
+  rankings plus offline exact labels. The 3.8M model matched 313/338 oracle
+  first moves on a fresh holdout. The 10.8M model improved raw policy
+  agreement but completed a shallower search within the calibration budget.
+  See `experiments/neural-distill/RESULTS.md`.
